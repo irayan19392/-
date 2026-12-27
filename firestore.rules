@@ -1,0 +1,313 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAdminEmail() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'irayan1ifc@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedAdminEmail()
+        || (isSignedIn() && request.auth.token.email_verified == true
+            && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    function isOptionalNumber(data, key) {
+      return !(key in data) || (data[key] is number);
+    }
+
+    function isValidIsoDate(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidServerTimestampIfPresent(data, key) {
+      return !(key in data) || data[key] == request.time;
+    }
+
+    // Validation Blueprints
+    function isValidLandmark(data) {
+      let allowed = [
+        'nameAr', 'nameEn', 'category', 'summaryAr', 'summaryEn',
+        'descriptionAr', 'descriptionEn', 'era', 'lat', 'lng',
+        'imageUrl', 'imageSource', 'imageSourceUrl', 'imageRights',
+        'sourceName', 'sourceUrl', 'featured', 'updatedAt'
+      ];
+      let required = [
+        'nameAr', 'nameEn', 'category', 'summaryAr', 'summaryEn',
+        'descriptionAr', 'descriptionEn', 'lat', 'lng'
+      ];
+      return data.keys().hasAll(required)
+        && data.keys().hasOnly(allowed)
+        && data.nameAr is string && data.nameAr.size() >= 2 && data.nameAr.size() <= 160
+        && data.nameEn is string && data.nameEn.size() >= 2 && data.nameEn.size() <= 160
+        && data.category in ['heritage', 'mosque', 'market', 'nature', 'park', 'boulevard']
+        && data.summaryAr is string && data.summaryAr.size() >= 5 && data.summaryAr.size() <= 600
+        && data.summaryEn is string && data.summaryEn.size() >= 5 && data.summaryEn.size() <= 600
+        && data.descriptionAr is string && data.descriptionAr.size() >= 5 && data.descriptionAr.size() <= 4000
+        && data.descriptionEn is string && data.descriptionEn.size() >= 5 && data.descriptionEn.size() <= 4000
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && isOptionalString(data, 'era', 120)
+        && isOptionalString(data, 'imageUrl', 800)
+        && isOptionalString(data, 'imageSource', 300)
+        && isOptionalString(data, 'imageSourceUrl', 800)
+        && isOptionalString(data, 'imageRights', 200)
+        && isOptionalString(data, 'sourceName', 240)
+        && isOptionalString(data, 'sourceUrl', 800)
+        && isOptionalBool(data, 'featured')
+        && isValidServerTimestampIfPresent(data, 'updatedAt');
+    }
+
+    function isValidNeighborhood(data) {
+      let allowed = [
+        'nameAr', 'nameEn', 'type', 'summaryAr', 'summaryEn',
+        'descriptionAr', 'descriptionEn', 'lat', 'lng',
+        'imageUrl', 'imageSource', 'imageSourceUrl', 'sourceUrl', 'updatedAt'
+      ];
+      let required = [
+        'nameAr', 'nameEn', 'type', 'summaryAr', 'summaryEn',
+        'descriptionAr', 'descriptionEn', 'lat', 'lng'
+      ];
+      return data.keys().hasAll(required)
+        && data.keys().hasOnly(allowed)
+        && data.nameAr is string && data.nameAr.size() >= 2 && data.nameAr.size() <= 160
+        && data.nameEn is string && data.nameEn.size() >= 2 && data.nameEn.size() <= 160
+        && data.type in ['historical', 'modern', 'center']
+        && data.summaryAr is string && data.summaryAr.size() >= 5 && data.summaryAr.size() <= 600
+        && data.summaryEn is string && data.summaryEn.size() >= 5 && data.summaryEn.size() <= 600
+        && data.descriptionAr is string && data.descriptionAr.size() >= 5 && data.descriptionAr.size() <= 4000
+        && data.descriptionEn is string && data.descriptionEn.size() >= 5 && data.descriptionEn.size() <= 4000
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && isOptionalString(data, 'imageUrl', 800)
+        && isOptionalString(data, 'imageSource', 300)
+        && isOptionalString(data, 'imageSourceUrl', 800)
+        && isOptionalString(data, 'sourceUrl', 800)
+        && isValidServerTimestampIfPresent(data, 'updatedAt');
+    }
+
+    function isValidEvent(data) {
+      let allowed = [
+        'titleAr', 'titleEn', 'summaryAr', 'summaryEn',
+        'descriptionAr', 'descriptionEn', 'locationAr', 'locationEn',
+        'startDate', 'endDate', 'hours', 'organizer', 'category',
+        'imageUrl', 'imageSource', 'imageSourceUrl', 'lat', 'lng', 'updatedAt'
+      ];
+      let required = [
+        'titleAr', 'titleEn', 'summaryAr', 'summaryEn',
+        'descriptionAr', 'descriptionEn', 'startDate', 'endDate', 'category'
+      ];
+      return data.keys().hasAll(required)
+        && data.keys().hasOnly(allowed)
+        && data.titleAr is string && data.titleAr.size() >= 2 && data.titleAr.size() <= 200
+        && data.titleEn is string && data.titleEn.size() >= 2 && data.titleEn.size() <= 200
+        && data.summaryAr is string && data.summaryAr.size() >= 5 && data.summaryAr.size() <= 600
+        && data.summaryEn is string && data.summaryEn.size() >= 5 && data.summaryEn.size() <= 600
+        && data.descriptionAr is string && data.descriptionAr.size() >= 5 && data.descriptionAr.size() <= 4000
+        && data.descriptionEn is string && data.descriptionEn.size() >= 5 && data.descriptionEn.size() <= 4000
+        && isValidIsoDate(data.startDate)
+        && isValidIsoDate(data.endDate)
+        && data.category in ['heritage', 'dates', 'cultural', 'national', 'seasonal']
+        && isOptionalString(data, 'locationAr', 240)
+        && isOptionalString(data, 'locationEn', 240)
+        && isOptionalString(data, 'hours', 160)
+        && isOptionalString(data, 'organizer', 240)
+        && isOptionalString(data, 'imageUrl', 800)
+        && isOptionalString(data, 'imageSource', 300)
+        && isOptionalString(data, 'imageSourceUrl', 800)
+        && isOptionalNumber(data, 'lat')
+        && isOptionalNumber(data, 'lng')
+        && isValidServerTimestampIfPresent(data, 'updatedAt');
+    }
+
+    function isValidHistoryEntry(data) {
+      let allowed = [
+        'yearLabelAr', 'yearLabelEn', 'sortOrder', 'titleAr', 'titleEn',
+        'bodyAr', 'bodyEn', 'sourceName', 'sourceUrl', 'imageUrl', 'imageSource', 'updatedAt'
+      ];
+      let required = [
+        'yearLabelAr', 'yearLabelEn', 'sortOrder', 'titleAr', 'titleEn', 'bodyAr', 'bodyEn'
+      ];
+      return data.keys().hasAll(required)
+        && data.keys().hasOnly(allowed)
+        && data.yearLabelAr is string && data.yearLabelAr.size() >= 2 && data.yearLabelAr.size() <= 80
+        && data.yearLabelEn is string && data.yearLabelEn.size() >= 2 && data.yearLabelEn.size() <= 80
+        && data.sortOrder is number
+        && data.titleAr is string && data.titleAr.size() >= 2 && data.titleAr.size() <= 200
+        && data.titleEn is string && data.titleEn.size() >= 2 && data.titleEn.size() <= 200
+        && data.bodyAr is string && data.bodyAr.size() >= 5 && data.bodyAr.size() <= 4000
+        && data.bodyEn is string && data.bodyEn.size() >= 5 && data.bodyEn.size() <= 4000
+        && isOptionalString(data, 'sourceName', 240)
+        && isOptionalString(data, 'sourceUrl', 800)
+        && isOptionalString(data, 'imageUrl', 800)
+        && isOptionalString(data, 'imageSource', 300)
+        && isValidServerTimestampIfPresent(data, 'updatedAt');
+    }
+
+    function isValidPhoto(data) {
+      let allowed = [
+        'titleAr', 'titleEn', 'url', 'sourceName', 'sourceUrl',
+        'rights', 'subject', 'verified', 'updatedAt'
+      ];
+      let required = ['titleAr', 'titleEn', 'url', 'sourceName', 'sourceUrl', 'verified'];
+      return data.keys().hasAll(required)
+        && data.keys().hasOnly(allowed)
+        && data.titleAr is string && data.titleAr.size() >= 2 && data.titleAr.size() <= 200
+        && data.titleEn is string && data.titleEn.size() >= 2 && data.titleEn.size() <= 200
+        && data.url is string && data.url.size() >= 4 && data.url.size() <= 800
+        && data.sourceName is string && data.sourceName.size() >= 2 && data.sourceName.size() <= 240
+        && data.sourceUrl is string && data.sourceUrl.size() >= 4 && data.sourceUrl.size() <= 800
+        && data.verified is bool
+        && isOptionalString(data, 'rights', 300)
+        && isOptionalString(data, 'subject', 160)
+        && isValidServerTimestampIfPresent(data, 'updatedAt');
+    }
+
+    function isValidOccasion(data) {
+      let allowed = [
+        'titleAr', 'titleEn', 'descriptionAr', 'descriptionEn',
+        'kind', 'calendarSystem', 'dateLabelAr', 'dateLabelEn',
+        'nextDateGregorian', 'updatedAt'
+      ];
+      let required = [
+        'titleAr', 'titleEn', 'kind', 'calendarSystem',
+        'dateLabelAr', 'dateLabelEn', 'nextDateGregorian'
+      ];
+      return data.keys().hasAll(required)
+        && data.keys().hasOnly(allowed)
+        && data.titleAr is string && data.titleAr.size() >= 2 && data.titleAr.size() <= 200
+        && data.titleEn is string && data.titleEn.size() >= 2 && data.titleEn.size() <= 200
+        && data.kind in ['national', 'islamic', 'regional']
+        && data.calendarSystem in ['gregorian', 'hijri']
+        && data.dateLabelAr is string && data.dateLabelAr.size() >= 2 && data.dateLabelAr.size() <= 120
+        && data.dateLabelEn is string && data.dateLabelEn.size() >= 2 && data.dateLabelEn.size() <= 120
+        && isValidIsoDate(data.nextDateGregorian)
+        && isOptionalString(data, 'descriptionAr', 1000)
+        && isOptionalString(data, 'descriptionEn', 1000)
+        && isValidServerTimestampIfPresent(data, 'updatedAt');
+    }
+
+    function isValidAdminDoc(data) {
+      return data.keys().hasAll(['role'])
+        && data.keys().hasOnly(['role', 'addedAt'])
+        && data.role == 'admin'
+        && isValidServerTimestampIfPresent(data, 'addedAt');
+    }
+
+    // Public encyclopedia collections (read-only for visitors, full CRUD for verified admins)
+    match /landmarks/{landmarkId} {
+      allow list: if resource.data.nameAr is string;
+      allow get: if isValidId(landmarkId);
+      allow create: if isAdmin() && isValidId(landmarkId) && isValidLandmark(incoming());
+      allow update: if isAdmin() && isValidId(landmarkId) && isValidLandmark(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'nameAr', 'nameEn', 'category', 'summaryAr', 'summaryEn',
+          'descriptionAr', 'descriptionEn', 'era', 'lat', 'lng',
+          'imageUrl', 'imageSource', 'imageSourceUrl', 'imageRights',
+          'sourceName', 'sourceUrl', 'featured', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(landmarkId);
+    }
+
+    match /neighborhoods/{neighborhoodId} {
+      allow list: if resource.data.nameAr is string;
+      allow get: if isValidId(neighborhoodId);
+      allow create: if isAdmin() && isValidId(neighborhoodId) && isValidNeighborhood(incoming());
+      allow update: if isAdmin() && isValidId(neighborhoodId) && isValidNeighborhood(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'nameAr', 'nameEn', 'type', 'summaryAr', 'summaryEn',
+          'descriptionAr', 'descriptionEn', 'lat', 'lng',
+          'imageUrl', 'imageSource', 'imageSourceUrl', 'sourceUrl', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(neighborhoodId);
+    }
+
+    match /events/{eventId} {
+      allow list: if resource.data.titleAr is string;
+      allow get: if isValidId(eventId);
+      allow create: if isAdmin() && isValidId(eventId) && isValidEvent(incoming());
+      allow update: if isAdmin() && isValidId(eventId) && isValidEvent(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'titleAr', 'titleEn', 'summaryAr', 'summaryEn',
+          'descriptionAr', 'descriptionEn', 'locationAr', 'locationEn',
+          'startDate', 'endDate', 'hours', 'organizer', 'category',
+          'imageUrl', 'imageSource', 'imageSourceUrl', 'lat', 'lng', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(eventId);
+    }
+
+    match /historyEntries/{entryId} {
+      allow list: if resource.data.titleAr is string;
+      allow get: if isValidId(entryId);
+      allow create: if isAdmin() && isValidId(entryId) && isValidHistoryEntry(incoming());
+      allow update: if isAdmin() && isValidId(entryId) && isValidHistoryEntry(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'yearLabelAr', 'yearLabelEn', 'sortOrder', 'titleAr', 'titleEn',
+          'bodyAr', 'bodyEn', 'sourceName', 'sourceUrl', 'imageUrl', 'imageSource', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(entryId);
+    }
+
+    match /photos/{photoId} {
+      allow list: if resource.data.url is string;
+      allow get: if isValidId(photoId);
+      allow create: if isAdmin() && isValidId(photoId) && isValidPhoto(incoming());
+      allow update: if isAdmin() && isValidId(photoId) && isValidPhoto(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'titleAr', 'titleEn', 'url', 'sourceName', 'sourceUrl',
+          'rights', 'subject', 'verified', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(photoId);
+    }
+
+    match /occasions/{occasionId} {
+      allow list: if resource.data.titleAr is string;
+      allow get: if isValidId(occasionId);
+      allow create: if isAdmin() && isValidId(occasionId) && isValidOccasion(incoming());
+      allow update: if isAdmin() && isValidId(occasionId) && isValidOccasion(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'titleAr', 'titleEn', 'descriptionAr', 'descriptionEn',
+          'kind', 'calendarSystem', 'dateLabelAr', 'dateLabelEn',
+          'nextDateGregorian', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(occasionId);
+    }
+
+    // Strict admin registry (no public list, self-get allowed, writes restricted to verified admins)
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isVerifiedAdminEmail());
+      allow list: if isVerifiedAdminEmail();
+      allow create, update: if isVerifiedAdminEmail() && isValidId(uid) && isValidAdminDoc(incoming());
+      allow delete: if isVerifiedAdminEmail() && isValidId(uid);
+    }
+  }
+}

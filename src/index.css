@@ -1,0 +1,76 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Reem Kufi", "IBM Plex Sans Arabic", sans-serif;
+  --font-sans: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-oasis-950: #0B1E18;
+  --color-oasis-900: #0D211B;
+  --color-oasis-800: #12372E;
+  --color-oasis-700: #19453A;
+  --color-oasis-600: #276150;
+  --color-oasis-100: #E3ECE8;
+
+  --color-gold-600: #B3863F;
+  --color-gold-500: #C89B54;
+  --color-gold-300: #E7C686;
+  --color-gold-100: #F4EAD6;
+
+  --color-sand-50: #FAF6EE;
+  --color-sand-100: #F5EFE4;
+  --color-sand-200: #E9DFCD;
+  --color-sand-300: #D6C9B0;
+}
+
+:root {
+  color-scheme: light;
+}
+
+.dark {
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: var(--font-sans);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media print {
+  header, footer, .no-print {
+    display: none !important;
+  }
+}
